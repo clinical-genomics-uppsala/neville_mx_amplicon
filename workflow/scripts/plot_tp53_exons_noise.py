@@ -20,6 +20,7 @@ python workflow/scripts/plot_tp53_exons_noise.py @workflow/scripts/plot_tp53_exo
 
 import argparse
 import os
+import sys
 
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -43,12 +44,32 @@ def parse_args():
                         help="<gene>_exons_bases_per_sample.csv written by tp53_exons_seq_noise_analysis.py. "
                              "If given, its rows at the labelled peaks are written to <plot name>_peaks_per_sample.csv.")
     parser.add_argument("--out", help="Output image (default: next to the CSV, same name, .png).")
+    parser.add_argument("--log", help="Log file, a copy of the standard output (default: <plot name>.log).")
     return parser.parse_args()
+
+
+class Tee:
+    """Write to the terminal and to a log file."""
+
+    def __init__(self, stream, log_path):
+        self.stream = stream
+        self.log = open(log_path, "w", buffering=1)
+
+    def write(self, text):
+        self.stream.write(text)
+        self.log.write(text)
+
+    def flush(self):
+        self.stream.flush()
+        self.log.flush()
 
 
 if __name__ == "__main__":
     args = parse_args()
     out = args.out or os.path.splitext(args.stats_csv)[0] + ".png"
+    log_path = args.log or os.path.splitext(out)[0] + ".log"
+    sys.stdout = Tee(sys.stdout, log_path)
+    print(f"Standard output also written to {log_path}")
 
     stats = pd.read_csv(args.stats_csv).sort_values(["chrom", "pos"]).reset_index(drop=True)
     stats["median_pct"] = 100 * stats["median_noise"]
@@ -110,4 +131,3 @@ if __name__ == "__main__":
     fig.tight_layout()
     fig.savefig(out, dpi=150)
     print(f"Plot written to {out}")
-

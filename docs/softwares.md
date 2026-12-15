@@ -532,6 +532,27 @@ get the `Artifact_manual` FILTER.
 #RESOURCESSCHEMA__prefiltering_artifact_homopolymer_annotation#
 
 
+## prefiltering_background_annotation
+Annotate variants with the background noise at their position (`NoiseMedian`, `PositionNrSD`), read from the per-position
+noise statistics (`reference.background`, written by `tp53_exons_seq_noise_analysis.py`). Runs after the artifact
+annotation and before the soft filters. Every variant gets both fields; at positions missing from the table (e.g.
+outside the TP53 exons) their values are missing (`.`).
+
+### :snake: Rule
+
+#SNAKEMAKE_RULE_SOURCE__prefiltering__prefiltering_background_annotation#
+
+### :wrench: Configuration
+
+#### Software settings (`config.yaml`)
+
+#CONFIGSCHEMA__prefiltering_background_annotation#
+
+#### Resources settings (`resources.yaml`)
+
+#RESOURCESSCHEMA__prefiltering_background_annotation#
+
+
 # QC
 
 Rules in `workflow/rules/qc_ont.smk`.

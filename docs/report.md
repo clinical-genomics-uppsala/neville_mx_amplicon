@@ -7,7 +7,7 @@ workbook per sample: `Results/Reports/{experiment}_{sample}_{type}.xlsx`.
 
 | Input | Content |
 |-------|---------|
-| `*.ensembled.artifact_annotated.filter.somatic_soft.vcf.gz` | Soft-filtered SNVs and indels. |
+| `*.ensembled.artifact_annotated.background_annotated.filter.somatic_soft.vcf.gz` | Soft-filtered SNVs and indels. |
 | `*.sniffles2.bcftools_view.vep_annotated.vcf.gz` | Annotated structural variants. |
 | Mosdepth outputs | Coverage per amplicon, per target and per exon. |
 | `*_coverage_per_amplicon.csv`, `*_yield_pool_{pooln}.csv` | Estimated read counts per amplicon and per pool. |

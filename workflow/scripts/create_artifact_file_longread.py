@@ -67,11 +67,9 @@ for file_name in vcf_files:
                 call_stats_dict[key] = {}  # {c: [0, []] for c in callers}
 
             for caller in callers:
-                if caller not in call_stats_dict[key]:
-                    call_stats_dict[key][caller] = [1, []]
-                else:
-                    call_stats_dict[key][caller][0] += 1
-                    call_stats_dict[key][caller][1].append(af)
+                stats = call_stats_dict[key].setdefault(caller, [0, []])
+                stats[0] += 1
+                stats[1].append(af)
 
 # Sort the variants per genomic position
 call_stats_dict_sorted = OrderedDict(sorted(call_stats_dict.items()))

@@ -119,6 +119,29 @@ are matched; ref, alt and variant type are not. Set `reference.hotspots: []` to 
 In the Excel report, variants with filter `PASS` or `Hotspot` (and AF ≥ 3%) are shown by default. A hotspot variant that also has a
 caller or soft-filter flag, e.g. `q22.5,Hotspot`, is hidden like any other filtered variant.
 
+### Manual artifacts
+
+Variants listed by hand as artifacts always get `Artifact_manual` in the `FILTER` column (added after any filter already set by
+the caller, e.g. `q22.5;Artifact_manual`). They keep the `Artifact`, `ArtifactMedian` and `ArtifactNrSD` fields.
+This takes precedence over the [hotspot](#hotspots) rule: a manual artifact at a hotspot position gets `Artifact_manual`, not `Hotspot`.
+
+The list is optional. It is a tab-separated table with a header row and the columns `Chromosome`, `pos`, `ref` and `alt`
+(other columns are ignored), set as `reference.artifacts_manual` in `config.yaml`, and used only when
+`manual` is set in the rule's `extra`. The rule then passes it after the cohort table in its `artifacts` input:
+
+```yaml
+reference:
+  artifacts: "/path/to/artifacts.tsv"
+  artifacts_manual: "/path/to/manual_artifacts.tsv"
+
+prefiltering_artifact_homopolymer_annotation:
+  extra:
+    manual: true
+```
+
+Chromosome, position, ref and alt must all match.
+In the Excel report, these variants are hidden by default like any other filtered variant.
+
 ## Soft filtering
 
 `filtering_filter_vcf` (hydra-genetics [filtering](https://hydra-genetics-filtering.readthedocs.io/en/latest/)) applies the filters in
@@ -133,7 +156,7 @@ caller or soft-filter flag, e.g. `q22.5,Hotspot`, is hidden like any other filte
 | `Biotype` | Not annotated as `protein_coding`. |
 | `Artifact_gt_5` | For any caller: seen in more than 5 panel samples and less than 5 SD from the panel median. Never set on [hotspots](#hotspots). |
 
-Several soft-filter flags can be combined, in such case they are separated by semi-columns `;`. Other possible values in `FILTER` are `"PASS"` and `"Hotspot"` but those ones are set previously to the soft-filter flags.
+Several soft-filter flags can be combined, in such case they are separated by semi-columns `;`. Other possible values in `FILTER` are `"PASS"`, `"Hotspot"` and `"Artifact_manual"` but those ones are set previously to the soft-filter flags.
 
 The hard filters in `config/config_hard_filter_somatic.yaml` (gnomAD exome AF > 0.5%, AD < 50, not an SNV) are listed in
 the Excel report.

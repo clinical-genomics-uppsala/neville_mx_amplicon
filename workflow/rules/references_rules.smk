@@ -229,7 +229,10 @@ rule create_artifact_file_longread:
     output:
         artifact_panel=temp("references/create_artifact_file/artifact_panel.tsv"),
     params:
-        callers=config.get("create_artifact_file", {}).get("callers", ["vardict", "deepsomatic", "clairs_to"]),
+        # same caller order as the ensemble, which the report columns and the soft filter assume
+        callers=config.get("create_artifact_file", {}).get(
+            "callers", config.get("bcbio_variation_recall_ensemble", {}).get("callers", ["clairs_to", "deepsomatic", "vardict"])
+        ),
     log:
         "references/create_artifact_file/artifact_panel.tsv.log",
     benchmark:

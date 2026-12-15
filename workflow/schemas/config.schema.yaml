@@ -307,6 +307,16 @@ properties:
             description: >-
               flag the variants of the manual artifacts table (reference.artifacts_manual) with the
               Artifact_manual FILTER
+  prefiltering_background_annotation:
+    type: object
+    description: parameters for prefiltering_background_annotation
+    properties:
+      benchmark_repeats:
+        type: integer
+        description: set number of times benchmark should be repeated
+      container:
+        type: string
+        description: name or path to docker/singularity container
 # Entry added using Hydra-Genetics CLI - please move it into alphabetically sorted order
   prefiltering_bcftools_include_region:
     type: object

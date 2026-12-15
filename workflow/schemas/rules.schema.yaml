@@ -522,6 +522,31 @@ properties:
             description: >-
               output vcf file with the INFO fields Artifact, ArtifactMedian and ArtifactNrSD added, except for hotspot
               variants, which get the Hotspot FILTER instead; manual artifacts get the Artifact_manual FILTER
+  prefiltering_background_annotation:
+    type: object
+    description: input and output parameters for prefiltering_background_annotation
+    properties:
+      input:
+        type: object
+        description: list of inputs
+        properties:
+          background:
+            type: string
+            description: >-
+              per-position background noise (csv, reference.background) with at least the columns chrom, pos,
+              median_noise and sd_noise
+          vcf:
+            type: string
+            description: input artifact-annotated vcf file
+      output:
+        type: object
+        description: list of outputs
+        properties:
+          vcf:
+            type: string
+            description: >-
+              output vcf file with the INFO fields NoiseMedian and PositionNrSD added to every variant, missing (.) at
+              positions missing from the background noise table
 # Entry added using Hydra-Genetics CLI - please move it into alphabetically sorted order
   prefiltering_bcftools_include_region:
     type: object
