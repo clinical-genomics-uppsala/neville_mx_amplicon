@@ -9,12 +9,15 @@ That is, given the genomic position of a hotspot mutation, the script will count
 or the alternative allele in that position,  and compute the variant allele frequency (VAF) for the alternative allele.
 
 Columns in the input CSV file with the genomic positions of hotspot mutations should include:
-- Sample: The sample identifier (e.g., Sample1, Sample2, etc.),
+- Sample: A sample to exclude at this position, as it carries the hotspot mutation (e.g., Sample1, Sample2, etc.).
+  Can be left empty when no sample is to be excluded at the position,
 - Gene: The gene where the genomic position is located (e.g., TP53, NPM1, etc.),
 - Position: The genomic position of the hotspot (e.g., chr1:12345),
 - Transcript: The transcript associated with the gene (e.g., ENST00000269305),
 - Protein_change: The protein change associated with the hotspot (e.g., p.R175H),
 - Ref_allele: The reference allele at the genomic position (e.g., G).
+All the hotspot positions to be analyzed must be in this file, even if no sample to exclude is given for them:
+only the positions listed in the file are analyzed.
 
 Usage:
 ```bash
@@ -23,12 +26,19 @@ python workflow/scripts/hotspots_seq_noise_analysis.py @workflow/scripts/hotspot
 """
 
 import os
+import re
+import sys
 import pysam
 import json
 import argparse
 import pandas as pd
-from collections import Counter
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from typing import Dict, Any, List
+
+DEFAULT_BAM_PATTERNS = [
+    "{bam_id}_T_reads.ont_adapt_trim.filtered.aligned.sorted.soft-clipped.bam",
+    "{bam_id}_T.ont_reads.filtered.aligned.sorted.soft-clipped.bam"
+]
 
 
 def load_hotspots_metadata(hspt_csv_path: str) -> Dict[str, Any]:
@@ -122,30 +132,6 @@ def get_read_bases_at_position(bam_path, chrom, pos) -> List[tuple]:
     return results
 
 
-def encode_ref_alt_bases(base: str, ref: str) -> float:
-    """
-    Encode an observed read base relative to the reference allele.
-
-    Parameters
-    ----------
-    base : str
-        Single-character nucleotide observed in the read (for example: `A`, `C`, `G`, `T`).
-    ref : str
-        Single-character reference nucleotide at the genomic position.
-
-    Returns
-    -------
-    str
-        - `ref_allele` if `base == ref`.
-        - `nonref_allele` if `base != ref`.
-    """
-    if base == ref:
-        encoded = f"ref_allele"
-    else:
-        encoded = f"nonref_allele"
-    return encoded
-
-
 def write_reads_covering_positions(input_bam, output_bam, chrom, pos) -> None:
     """
     Write reads from `input_bam` that cover the genomic coordinate `chrom:pos` (1-based)
@@ -190,7 +176,6 @@ def analyze_hotspot_noise_for_coordinate(
     df_hspt,
     bam_dir,
     output_dir,
-    hspt_info,
     bam_patterns=None,
     sample_id_col=None,
     bam_id_cols=None
@@ -212,10 +197,8 @@ def analyze_hotspot_noise_for_coordinate(
         Directory containing BAM files.
     output_dir : str
         Directory to write output files.
-    hspt_info : dict
-        Dictionary of hotspots metadata to update with noise statistics.
-    bam_patterns : list of str or callable, optional
-        Templates for BAM filenames or callable for matching.
+    bam_patterns : list of str, optional
+        Templates for BAM filenames (default: DEFAULT_BAM_PATTERNS).
     sample_id_col : str or int, optional
         Column name or index in ref_samples for sample ID check.
     bam_id_cols : list of str or int, optional
@@ -223,153 +206,94 @@ def analyze_hotspot_noise_for_coordinate(
 
     Returns
     -------
-    dict
-        Dictionary of bases summaries for each processed sample.
+    tuple
+        - Dictionary of bases summaries (dict of counts, qscores, depth, VAF) for each processed sample.
+        - Dictionary of noise statistics for the coordinate, or None if no sample was processed.
+          Returned rather than written to a shared dict, so the function can run in a separate process.
     """
-    if bam_patterns is None:
-        bam_patterns = [
-            "{bam_id}_T_reads.ont_adapt_trim.filtered.aligned.sorted.soft-clipped.bam",
-            "{bam_id}_T.ont_reads.filtered.aligned.sorted.soft-clipped.bam"
-        ]
-    elif isinstance(bam_patterns, str):
-        bam_patterns = [bam_patterns]
+    bam_patterns = bam_patterns or DEFAULT_BAM_PATTERNS
+    bam_files = set(os.listdir(bam_dir))
 
     chrom, pos = coord.split(":")[0], int(coord.split(":")[1])
     ref_allele = df_hspt[df_hspt['Position'] == coord]["Ref_allele"].drop_duplicates().values[0]
     print(f"Processing hotspot {coord}: {samples_out} will be excluded from the analysis.\n")
 
-    coord_bases_table = {}
-    last_bases_summary = None
+    def column(ref_sample, col):
+        """Value of a column of ref_samples, given by index (e.g. "0") or by name."""
+        return ref_sample[int(col) + 1] if str(col).isdigit() else getattr(ref_sample, col)
 
+    coord_bases_table = {}
     for ref_sample in ref_samples.itertuples():
-        # Get the BAM ID
         if bam_id_cols is None:
             bam_id = '_'.join(str(val) for val in ref_sample[1:])
         else:
-            vals = []
-            for col in bam_id_cols:
-                if isinstance(col, int):
-                    vals.append(str(ref_sample[col + 1]))
-                else:
-                    vals.append(str(getattr(ref_sample, col)))
-            bam_id = '_'.join(vals)
+            bam_id = '_'.join(str(column(ref_sample, col)) for col in bam_id_cols)
 
-        # Get the Sample ID
-        if sample_id_col is not None:
-            if isinstance(sample_id_col, int):
-                sample_id = ref_sample[sample_id_col + 1]
-            else:
-                sample_id = getattr(ref_sample, sample_id_col)
-        else:
+        if sample_id_col is None:
             sample_id = ref_sample[2] if len(ref_sample) > 2 else ref_sample[1]
+        else:
+            sample_id = column(ref_sample, sample_id_col)
 
-        for bam in os.listdir(bam_dir):
-            matched = False
-            if callable(bam_patterns):
-                matched = bam_patterns(bam, bam_id)
-            else:
-                for pattern in bam_patterns:
-                    if "{bam_id}" in pattern:
-                        if bam == pattern.format(bam_id=bam_id):
-                            matched = True
-                            break
-                    else:
-                        if bam == pattern:
-                            matched = True
-                            break
+        bam = next((b for b in (p.format(bam_id=bam_id) for p in bam_patterns) if b in bam_files), None)
+        if bam is None:
+            continue
 
-            if not matched:
-                continue
+        if str(sample_id) in samples_out:
+            print(f"Skipping sample {bam_id} for hotspot {coord} since the sample has a hotspot mutation.\n")
+            continue
 
-            print(ref_sample[1], sample_id)
-            if sample_id in samples_out:
-                print(f"Skipping sample {bam_id} for hotspot {coord} since the sample has a hotspot mutation.\n")
-                continue
+        sample_bam = os.path.join(bam_dir, bam)
+        # indexed once in the main process, before the parallel runs
+        if not os.path.exists(sample_bam + ".bai"):
+            print(f"No index for {sample_bam}, skipping it.")
+            continue
 
-            sample_bam = os.path.join(bam_dir, bam)
-            try:
-                pysam.index(sample_bam)
-            except Exception as e:
-                print(f"Could not index {sample_bam}: {e}")
-                continue
+        bam_pos = os.path.join(output_dir, bam.replace(".bam", f".hotspot_{coord}.bam"))
+        if not os.path.exists(bam_pos):
+            print(f"Extracting reads covering {coord} from {sample_bam}.\nWriting them to {bam_pos}.\n")
+            write_reads_covering_positions(sample_bam, bam_pos, chrom, pos)
+            pysam.index(bam_pos)
 
-            bam_pos = os.path.join(output_dir, bam.replace(".bam", f".hotspot_{coord}.bam"))
-            if not os.path.exists(bam_pos):
-                print(f"Extracting reads covering {coord} from {sample_bam}.\nWriting them to {bam_pos}.\n")
-                write_reads_covering_positions(sample_bam, bam_pos, chrom, pos)
-                pysam.index(bam_pos)
+        print(f"Extracting bases in reads in position {coord} from {bam_pos}.\n")
+        bases_in_reads = pd.DataFrame(
+            get_read_bases_at_position(bam_pos, chrom, pos),
+            columns=["read_id", "base", "qscore"]
+        )
+        bases_in_reads.to_csv(os.path.join(output_dir, f"{bam_id}_{coord}_bases.csv"), index=False)
+        if bases_in_reads.empty:
+            continue
 
-            print(f"Extracting bases in reads in position {coord} from {bam_pos}.\n")
-            hotspot_bases = get_read_bases_at_position(bam_pos, chrom, pos)
-            bases_in_reads = pd.DataFrame(
-                hotspot_bases,
-                columns=["read_id", "base", "qscore"]
-            )
-            bases_in_reads.to_csv(os.path.join(output_dir, f"{bam_id}_{coord}_bases.csv"), index=False)
-
-            bases_in_reads["base"] = bases_in_reads["base"].apply(lambda base: encode_ref_alt_bases(base, ref_allele))
-            bases_summary = (
-                bases_in_reads.groupby('base')['qscore']
-                .agg(['count', 'mean'])
-                .rename(columns={'count': 'read_count', 'mean': 'mean_qscore'})
-            )
-
-            if bases_summary is not None and not bases_summary.empty:
-                ref_in_idx = 'ref_allele' in bases_summary.index
-                nonref_in_idx = 'nonref_allele' in bases_summary.index
-
-                bases_summary['read_count_ref_allele'] = (
-                    bases_summary['read_count'].loc['ref_allele'] if ref_in_idx else 0
-                )
-                bases_summary['mean_qscore_ref_allele'] = (
-                    bases_summary['mean_qscore'].loc['ref_allele'] if ref_in_idx else 0
-                )
-                bases_summary['read_count_nonref_allele'] = (
-                    bases_summary['read_count'].loc['nonref_allele'] if nonref_in_idx else 0
-                )
-                bases_summary['mean_qscore_nonref_allele'] = (
-                    bases_summary['mean_qscore'].loc['nonref_allele'] if nonref_in_idx else 0
-                )
-
-                # drop the row index 'ref_allele' if present
-                if 'ref_allele' in bases_summary.index:
-                    bases_summary.drop(index=['ref_allele'], inplace=True)
-                bases_summary.drop(columns=['read_count', 'mean_qscore'], inplace=True)
-                bases_summary.reset_index(inplace=True, drop=True)
-                bases_summary['depth'] = bases_summary['read_count_ref_allele'] + bases_summary['read_count_nonref_allele']
-                bases_summary['vaf'] = bases_summary['read_count_nonref_allele'] / bases_summary['depth']
-
-                coord_bases_table[bam_id] = bases_summary
-                last_bases_summary = bases_summary
-                print(f"Summary stats of bases at {coord} for sample {bam_id}:\n{bases_summary}\r\n")
+        is_ref = bases_in_reads["base"] == ref_allele
+        n_ref, n_nonref = int(is_ref.sum()), int((~is_ref).sum())
+        bases_summary = {
+            "read_count_ref_allele": n_ref,
+            "mean_qscore_ref_allele": float(bases_in_reads.loc[is_ref, "qscore"].mean()) if n_ref else 0,
+            "read_count_nonref_allele": n_nonref,
+            "mean_qscore_nonref_allele": float(bases_in_reads.loc[~is_ref, "qscore"].mean()) if n_nonref else float("nan"),
+            "depth": n_ref + n_nonref,
+            "vaf": n_nonref / (n_ref + n_nonref),
+        }
+        coord_bases_table[bam_id] = bases_summary
+        print(f"Summary stats of bases at {coord} for sample {bam_id}:\n{bases_summary}\n")
 
     print(f"Finished processing hotspot {coord}.\n")
 
-    if coord_bases_table and last_bases_summary is not None:
-        print([row.values.flatten() for row in coord_bases_table.values()])
-        bases_table_df_coord = pd.DataFrame(
-            index=coord_bases_table.keys(),
-            columns=last_bases_summary.columns,
-            data=[row.values.flatten() for row in coord_bases_table.values()]
-        )
+    noise_stats = None
+    if coord_bases_table:
+        bases_table_df_coord = pd.DataFrame.from_dict(coord_bases_table, orient="index")
         bases_table_df_coord.to_csv(os.path.join(output_dir, f"hotspots_bases_summary_{coord}.csv"), index=True)
-        print(f"Summary of bases at hotspot {coord} for all samples:\n{bases_table_df_coord}\r\n")
+        print(f"Summary of bases at hotspot {coord} for all samples:\n{bases_table_df_coord}\n")
 
-        # Compute and update noise statistics
-        hspt_info[coord].update({
-            "median_noise": bases_table_df_coord['vaf'].median(),
-            "sd_noise": bases_table_df_coord['vaf'].std(),
-            "threshold_5sd": bases_table_df_coord['vaf'].median() + 5 * bases_table_df_coord['vaf'].std(),
-            "nb_samples": bases_table_df_coord.dropna(axis=0, how='any').shape[0]
-        })
-        print(f"Updated hotspot info for {coord} with noise statistics:\n{json.dumps(hspt_info[coord], indent=4)}\n")
+        vaf = bases_table_df_coord['vaf']
+        noise_stats = {
+            "median_noise": float(vaf.median()),
+            "sd_noise": float(vaf.std()),
+            "threshold_8sd": float(vaf.median() + 8 * vaf.std()),
+            "nb_samples": int(vaf.notna().sum())
+        }
+        print(f"Noise statistics for {coord}:\n{json.dumps(noise_stats, indent=4)}\n")
 
-        df_hspt_stats = pd.DataFrame.from_dict(hspt_info, orient="index")
-        df_hspt_stats.index.rename("genomic_position_hg38", inplace=True)
-        df_hspt_stats.to_csv(os.path.join(output_dir, f"hotspots_info_with_noise_stats.csv"), index=True)
-        print(f"Finished processing hotspot {coord}.\n")
-
-    return coord_bases_table
+    return coord_bases_table, noise_stats
 
 
 def parse_args():
@@ -377,50 +301,103 @@ def parse_args():
         description="Extract reads and compute sequencing noise statistics for hotspots.",
         fromfile_prefix_chars='@'
     )
-    parser.add_argument("--bam_dir", help="Directory containing BAM files.")
-    parser.add_argument("--hspt_csv", help="Path to the Hotspots CSV file.")
-    parser.add_argument("--ref_panel", help="Path to the reference panel TSV file.")
+    parser.add_argument("--bam_dir", required=True, help="Directory containing BAM files.")
+    parser.add_argument("--hspt_csv", required=True, help="Path to the Hotspots CSV file. All the hotspot positions to be analyzed "
+                                           "must be in this file, even if no sample to exclude is given for them "
+                                           "(empty Sample cell).")
+    parser.add_argument("--ref_panel", required=True, help="Path to the reference panel CSV file.")
     parser.add_argument("--bam_patterns", nargs="+", help="Templates for BAM filenames.")
     parser.add_argument("--sample_id_col", help="Column name or index in ref_samples for sample ID check.")
     parser.add_argument("--bam_id_cols", nargs="+", help="Column names or indices to construct BAM ID.")
+    parser.add_argument("--threads", type=int, default=os.cpu_count(),
+                        help="Number of hotspot positions processed in parallel (default: all cores).")
+    parser.add_argument("--log", help="Log file, a copy of the standard output "
+                                      "(default: hotspots_seq_noise_analysis.log next to the reference panel).")
 
     return parser.parse_args()
 
 
+class Tee:
+    """Write to the terminal and to a log file. The log is line-buffered and opened in append mode,
+    so the lines printed by the worker processes are written to it too."""
+
+    def __init__(self, stream, log_path):
+        self.stream = stream
+        self.log = open(log_path, "a", buffering=1)
+
+    def write(self, text):
+        self.stream.write(text)
+        self.log.write(text)
+
+    def flush(self):
+        self.stream.flush()
+        self.log.flush()
+
+
 if __name__ == "__main__":
     args = parse_args()
+    bam_dir, hspt_csv, ref_panel = args.bam_dir, args.hspt_csv, args.ref_panel
 
-    bam_dir = args.bam_dir
-    hspt_csv = args.hspt_csv
-    ref_panel = args.ref_panel
+    log_path = args.log or os.path.join(os.path.dirname(ref_panel), "hotspots_seq_noise_analysis.log")
+    open(log_path, "w").close()  # start a new log at each run
+    sys.stdout = Tee(sys.stdout, log_path)
+    print(f"Standard output also written to {log_path}\n")
 
-    if not bam_dir or not hspt_csv or not ref_panel:
-        raise ValueError(
-            "bam_dir, hspt_csv, and ref_panel must be provided via command-line arguments or an @file."
-        )
-
-    ref_samples = pd.read_csv(ref_panel, sep="\t").drop(columns=["type", "caller"]).drop_duplicates()
+    # The panel has no header, every row is a sample (separator detected, tab or comma)
+    ref_samples = pd.read_csv(ref_panel, sep=None, engine="python", header=None).drop_duplicates()
     print(f"Reference samples used: {ref_samples}\n")
 
     df_hspt = pd.read_csv(hspt_csv, sep=",")
-    exclude_samples = df_hspt.groupby("Position")["Sample"].apply(list).to_dict()
+    # One entry per hotspot position; the list is empty when no sample is given for the position (empty Sample cell)
+    exclude_samples = (
+        df_hspt.groupby("Position")["Sample"].apply(lambda s: s.dropna().astype(str).str.strip().loc[lambda x: x != ""].tolist())
+        .to_dict()
+    )
     print(f"Samples to exclude for each hotspot based on the presence of the hotspot mutation:\n{exclude_samples}\n")
 
     hspt_info = load_hotspots_metadata(hspt_csv)
     print(f"Information about each hotspot:\n{json.dumps(hspt_info, indent=4)}\n")
 
-    bases_table = {}
+    # Index the BAMs once here: several positions read the same BAM in parallel.
+    # Only the BAMs matching the patterns, the others (e.g. unsorted) cannot be indexed and are not used.
+    bam_regexes = [
+        re.compile(re.escape(p).replace(re.escape("{bam_id}"), ".+") + "$")
+        for p in (args.bam_patterns or DEFAULT_BAM_PATTERNS)
+    ]
+    for bam in os.listdir(bam_dir):
+        if any(r.match(bam) for r in bam_regexes):
+            try:
+                pysam.index(os.path.join(bam_dir, bam))
+            except Exception as e:
+                print(f"Could not index {bam}: {e}")
 
-    for coord, samples_out in exclude_samples.items():
-        bases_table[coord] = analyze_hotspot_noise_for_coordinate(
-            coord=coord,
-            samples_out=samples_out,
-            ref_samples=ref_samples,
-            df_hspt=df_hspt,
-            bam_dir=bam_dir,
-            output_dir=os.path.dirname(ref_panel),
-            hspt_info=hspt_info,
-            bam_patterns=args.bam_patterns,
-            sample_id_col=args.sample_id_col,
-            bam_id_cols=args.bam_id_cols
-        )
+    output_dir = os.path.dirname(ref_panel)
+
+    # One process per hotspot position
+    with ProcessPoolExecutor(max_workers=args.threads) as pool:
+        futures = {
+            pool.submit(
+                analyze_hotspot_noise_for_coordinate,
+                coord=coord,
+                samples_out=samples_out,
+                ref_samples=ref_samples,
+                df_hspt=df_hspt,
+                bam_dir=bam_dir,
+                output_dir=output_dir,
+                bam_patterns=args.bam_patterns,
+                sample_id_col=args.sample_id_col,
+                bam_id_cols=args.bam_id_cols
+            ): coord
+            for coord, samples_out in exclude_samples.items()
+        }
+        for future in as_completed(futures):
+            coord = futures[future]
+            _, noise_stats = future.result()
+            if noise_stats is not None:
+                hspt_info[coord].update(noise_stats)
+
+    df_hspt_stats = pd.DataFrame.from_dict(hspt_info, orient="index")
+    df_hspt_stats.index.rename("genomic_position_hg38", inplace=True)
+    df_hspt_stats.to_csv(os.path.join(output_dir, "hotspots_info_with_noise_stats.csv"), index=True)
+    print(f"Finished processing all {len(exclude_samples)} hotspots.\n")
+

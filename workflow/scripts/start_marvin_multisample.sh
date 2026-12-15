@@ -22,6 +22,8 @@ runId=$( ls -1 "$runFolder/${batchId}" | grep ${flowcellId} )
 sampleSheet=${runFolder}/${batchId}/${runId}/Samplesheet_${batchId}.csv
 csvDelim=','
 
+# Remove tabs and whitespaces from the sample sheet if need be
+sed -i '/^$/d;s/[[:blank:]]//g' ${sampleSheet}
 # Add blank line at the end of the samplesheet if need be
 sed -i '$a\' ${sampleSheet}
 

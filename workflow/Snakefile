@@ -196,7 +196,7 @@ use rule bgzip from snv_indels as snv_indels_bgzip with:
         )
     wildcard_constraints:
         file="(snv_indels)\/.*(decomposed|normalized|vep_annotated|clairs_to|deepsomatic|sniffles2|vardict|ensembled"
-        "|artifact_annotated|somatic_.+|rename_vaf)",
+        "|artifact_annotated|background_annotated|somatic_.+|rename_vaf)",
 
 
 use rule tabix from snv_indels as snv_indels_tabix with:
@@ -434,7 +434,7 @@ use rule filter_vcf from filtering as filtering_filter_vcf with:
     output:
         vcf=temp("{file}.filter.{tag}.vcf"),
     wildcard_constraints:
-        file="snv_indels\/bcbio_variation_recall_ensemble\/.+(ensembled\.artifact_annotated|filter\.somatic_hard)",
+        file="snv_indels\/bcbio_variation_recall_ensemble\/.+(ensembled\.artifact_annotated\.background_annotated|filter\.somatic_hard)",
     params:
         sample_name_regex=config.get("filter_vcf", {}).get("sample_name_regex", "^([A-Za-z0-9-]+_T)$"),
         filter_config=lambda wildcards: config["filter_vcf"][wildcards.tag],

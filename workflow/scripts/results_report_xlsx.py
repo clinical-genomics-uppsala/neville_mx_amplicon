@@ -26,11 +26,14 @@ def convert_columns_to_letter(nr_columns):
         letter = chr(i + 64) + chr(nr_columns - (i * 26) + 64)
     else:
         logging.error(f"Nr columns has to be less than 703, does not support three letter column-index for tables {nr_columns=}")
+        # pyrefly: ignore[unknown-name]
         sys.exit()
     return letter
 
 
+# pyrefly: ignore[unknown-name]
 vcf_snv_indels = snakemake.input.vcf_snv_indels
+# pyrefly: ignore[unknown-name]
 vcf_cnv_svs = snakemake.input.vcf_cnv_svs
 sequenceid = snakemake.params.sequenceid
 # poppy_version = snakemake.params.poppy_version
@@ -111,6 +114,11 @@ var_table.create_sv_table(sequenceid=sequenceid)
 
 snv_table = var_table.get_table_snv_indels()
 structv_table = var_table.get_table_cnv_sv()
+
+# Sort rows by chromosome (column 4): shorter names first, then alphabetically, so chr2, chr5, chr13, chr15, chr17.
+# The sort is stable, so rows on the same chromosome keep the VCF's position order.
+for table in (snv_table, structv_table):
+    table["data"].sort(key=lambda row: (len(row[4]), row[4]))
 # known_table, known_percent = create_known_variants_table(vcf, vcf_cnv_svs, sequenceid)
 
 # for panel in panels.keys():
@@ -377,6 +385,7 @@ if True:
     worksheet_sv.set_column(11, 13, 10)
     worksheet_sv.write("A1", "Variants found", format_heading)
     worksheet_sv.write("A3", "Sample: " + str(sample))
+    # pyrefly: ignore[unknown-name]
     worksheet_sv.write("A4", "Reference used: " + str(snakemake.params.ref))
     i = 8
 

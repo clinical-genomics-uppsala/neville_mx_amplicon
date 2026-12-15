@@ -31,12 +31,15 @@ reference:
     "/data/ref_genomes/GRCh38/GCA_000001405.15/GCA_000001405.15_GRCh38_no_alt_analysis_set_masked_chr.dict"
   design_bed:
     "/beegfs-storage/projects/wp4/nobackup/workspace/camille_test/ampliconthemato/bedfiles/M5-6-7/amplicons.bed"
-  artifacts:
-    "/beegfs-storage/projects/wp4/nobackup/workspace/camille_test/ampliconthemato/neville_mx_amplicon/reference_files/artifacts_20261021.tsv"
+  artifacts: "/beegfs-storage/projects/wp4/nobackup/workspace/camille_test/ampliconthemato/neville_mx_amplicon/reference_files/artifacts_20261021.tsv"
+  artifacts_manual: "/beegfs-storage/projects/wp4/nobackup/workspace/camille_test/ampliconthemato/neville_mx_amplicon/config/manual_artifacts_20261130.tsv"
   # Tab-separated table whose first two columns are chromosome and position.
   # Variants at these positions are annotated Hotspot, never Artifact.
   # Defaults to config/whitelist_artifacts.tsv; set to [] to disable.
-  # hotspots: "/path/to/hotspots.tsv"
+  hotspots:
+    "/beegfs-storage/projects/wp4/nobackup/workspace/camille_test/ampliconthemato/neville_mx_amplicon/config/whitelist_artifacts.tsv"
+  background:
+    "/beegfs-storage/projects/wp4/nobackup/workspace/camille_test/ampliconthemato/neville_mx_amplicon/reference_files/TP53_exons_noise_stats.csv"
 
 # All runs
 runfolder: "{{runfolder}}"
@@ -142,6 +145,10 @@ prefiltering_bcftools_view:
       extra: "-e 'FILTER==\"LowQual\" & QUAL==0'"
     vardict:
       extra: "-i 'QUAL>120'"
+
+prefiltering_artifact_homopolymer_annotation:
+  extra:
+    manual: true
 
 qc_ont_mosdepth_overlap:
   container: "docker://hydragenetics/mosdepth:0.3.6"

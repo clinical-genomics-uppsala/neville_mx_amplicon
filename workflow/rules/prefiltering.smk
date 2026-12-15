@@ -123,11 +123,21 @@ rule prefiltering_rename_vaf_to_af:
 
 rule prefiltering_artifact_homopolymer_annotation:
     input:
-        artifacts=config.get("reference", {}).get("artifacts", ""),
+        # cohort table, followed by the manual artifacts table when extra manual is true
+        # (reference.artifacts must stay a single path: the annotation module's config schema requires a string)
+        artifacts=[config.get("reference", {}).get("artifacts", "")]
+        + (
+            [config["reference"]["artifacts_manual"]]
+            if config.get("prefiltering_artifact_homopolymer_annotation", {}).get("extra", {}).get("manual", False)
+            and config.get("reference", {}).get("artifacts_manual")
+            else []
+        ),
         hotspots=config.get("reference", {}).get("hotspots", "config/whitelist_artifacts.tsv"),
         vcf="{file}.vep_annotated.rename_vaf.vcf",
     output:
         vcf=temp("{file}.artifact_annotated.vcf"),
+    params:
+        extra=config.get("prefiltering_artifact_homopolymer_annotation", {}).get("extra", {}),
     wildcard_constraints:
         file="(snv_indels)/(clairs_to|vardict|deepsomatic|bcbio_variation_recall_ensemble)\/.*",  # no list of artifacts for SVs
     log:
@@ -150,3 +160,37 @@ rule prefiltering_artifact_homopolymer_annotation:
         "{rule}: artifact annotation of vcf in {output.vcf}"
     script:
         "../scripts/artifact_and_homopolymer_annotation.py"
+
+
+rule prefiltering_background_annotation:
+    input:
+        background=config.get("reference", {}).get("background", ""),
+        vcf="{file}.artifact_annotated.vcf",
+    output:
+        vcf=temp("{file}.artifact_annotated.background_annotated.vcf"),
+    wildcard_constraints:
+        file="(snv_indels)/(clairs_to|vardict|deepsomatic|bcbio_variation_recall_ensemble)\/.*",  # no background noise for SVs
+    log:
+        "{file}.artifact_annotated.background_annotated.vcf.log",
+    benchmark:
+        repeat(
+            "{file}.artifact_annotated.background_annotated.vcf.benchmark.tsv",
+            config.get("prefiltering_background_annotation", {}).get("benchmark_repeats", 1),
+        )
+    threads: config.get("prefiltering_background_annotation", {}).get("threads", config["default_resources"]["threads"])
+    resources:
+        mem_mb=config.get("prefiltering_background_annotation", {}).get("mem_mb", config["default_resources"]["mem_mb"]),
+        mem_per_cpu=config.get("prefiltering_background_annotation", {}).get(
+            "mem_per_cpu", config["default_resources"]["mem_per_cpu"]
+        ),
+        partition=config.get("prefiltering_background_annotation", {}).get(
+            "partition", config["default_resources"]["partition"]
+        ),
+        threads=config.get("prefiltering_background_annotation", {}).get("threads", config["default_resources"]["threads"]),
+        time=config.get("prefiltering_background_annotation", {}).get("time", config["default_resources"]["time"]),
+    container:
+        config.get("prefiltering_background_annotation", {}).get("container", config["default_container"])
+    message:
+        "{rule}: background noise annotation of vcf in {output.vcf}"
+    script:
+        "../scripts/background_noise_annotation.py"

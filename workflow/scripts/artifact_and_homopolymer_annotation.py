@@ -26,6 +26,14 @@ are never treated as artifacts: the artifact INFO fields are left out and
 filters). The pipeline uses config/whitelist_artifacts.tsv unless
 reference.hotspots is set; without a table no variant is treated as a hotspot.
 
+Variants listed in the manual artifacts table (same chromosome, position, ref
+and alt) always get ``Artifact_manual`` in the FILTER column (added to any
+existing caller filters), and keep the artifact INFO fields. This takes
+precedence over the hotspot rule: a manual artifact at a hotspot position gets
+``Artifact_manual``, not ``Hotspot``. The manual table is optional: it is
+the second file of the artifacts input (reference.artifacts_manual), added
+by the rule only when its config sets extra: {manual: true}.
+
 The AF used is read from the FORMAT ``AF`` field of the first sample.
 
 Inputs (snakemake.input):
@@ -33,24 +41,35 @@ Inputs (snakemake.input):
     artifacts: tab-separated artifact table. Header columns are Chromosome,
         pos, variant_type, ref, alt, followed by one (caller, median_MAF,
         sd_MAF) triplet per caller; data rows hold (observations, median, sd).
+        Optionally followed by the manual artifacts table: tab-separated, with
+        a header row and the columns Chromosome, pos, ref and alt (other
+        columns are ignored).
     hotspots (optional): tab-separated hotspot table whose first two columns are
         chromosome and position.
 
+Params (snakemake.params):
+    extra: dict from the rule's config; ``manual: true`` turns on the manual
+        artifacts table.
+
 Output (snakemake.output):
     vcf: annotated VCF with the three artifact INFO fields and the
-        ``Hotspot`` FILTER declared in the header.
+        ``Hotspot`` and ``Artifact_manual`` FILTERs declared in the header.
 """
 
 import pandas as pd
 from pysam import VariantFile
 
-def add_artifact_annotation_data(in_vcf_filename, artifacts, hotspots, out_vcf_filename):
+def add_artifact_annotation_data(in_vcf_filename, artifacts, hotspots, out_vcf_filename, manual_artifacts=None):
 
     artifact_dict = {}
     hotspots_dict = []
     if hotspots:
         hotspots_dict = [hotspot[0:2] for hotspot in pd.read_table(hotspots, dtype=str).itertuples(index=False, name="Hotspot")]
     # [0:2] picks only "Chromosome", "pos" in the tuple; dtype=str so they compare with the VCF CHROM and POS strings
+    manual_artifacts_set = set()
+    if manual_artifacts:
+        manual_table = pd.read_table(manual_artifacts, dtype=str)
+        manual_artifacts_set = set(manual_table[["Chromosome", "pos", "ref", "alt"]].itertuples(index=False, name=None))
     header = True
     caller_list = []
     Empty_observation = []
@@ -97,6 +116,7 @@ def add_artifact_annotation_data(in_vcf_filename, artifacts, hotspots, out_vcf_f
     new_header.info.add("ArtifactMedian", "1", "String", "Artifact median MAFs in normal panel")
     new_header.info.add("ArtifactNrSD", "1", "String", "Number of Standard Deviations from artifacts in panel median")
     new_header.filters.add("Hotspot", None, None, "Variant at a hotspot position, never annotated as an artifact")
+    new_header.filters.add("Artifact_manual", None, None, "Variant listed as an artifact in the manual artifacts table")
     out_vcf = VariantFile(out_vcf_filename, 'w', header=new_header)
     out_vcf.close()
     in_vcf.close()
@@ -146,7 +166,12 @@ def add_artifact_annotation_data(in_vcf_filename, artifacts, hotspots, out_vcf_f
             SDs = artifact_dict[key][5]
         INFO = lline[7]
 
-        if (chrom, pos) in hotspots_dict:
+        is_manual_artifact = (chrom, pos, ref, alt) in manual_artifacts_set
+        if is_manual_artifact:
+            # Listed by hand as an artifact: always flagged, also at a hotspot position; the artifact fields are kept
+            lline[6] = "Artifact_manual" if filter in (".", "PASS") else filter + ";Artifact_manual"
+
+        if (chrom, pos) in hotspots_dict and not is_manual_artifact:
             # Never mark as artifacts variants reported in hotspot positions: leave the artifact fields out
             # (null) rather than "." because filter_vcf.py and the report call float() on them when present.
             Artifact_string = ""
@@ -192,9 +217,15 @@ def add_artifact_annotation_data(in_vcf_filename, artifacts, hotspots, out_vcf_f
 if __name__ == "__main__":
     log = snakemake.log_fmt_shell(stdout=False, stderr=True)
 
+    # artifacts: the cohort table, optionally followed by the manual artifacts table, used only with extra manual: true
+    artifact_files = snakemake.input.artifacts
+    artifact_files = [artifact_files] if isinstance(artifact_files, str) else list(artifact_files)
+    manual = bool((snakemake.params.get("extra") or {}).get("manual", False))
+
     add_artifact_annotation_data(
         snakemake.input.vcf,
-        open(snakemake.input.artifacts),
+        open(artifact_files[0]),
         snakemake.input.get("hotspots") or None,
         snakemake.output.vcf,
+        artifact_files[1] if manual and len(artifact_files) > 1 else None,
     )
