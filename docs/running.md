@@ -90,4 +90,3 @@ Without `--nv` Dorado fails with:
 ```
 
 The message `INFO: Could not find any nv files on this host!` on CPU-only rules is harmless.
-`workflow/scripts/gpu_diagnostics.sh` helps check that the GPU is visible from the container.
