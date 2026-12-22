@@ -1,5 +1,7 @@
 .eggs
-__pycache__
+__pycache__/
+local_scripts/
+*_args.txt
 .snakemake
 .idea
 .venv
