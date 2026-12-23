@@ -16,6 +16,11 @@
       path: neville_mx_amplicon/GCA_000001405.15_GRCh38_no_alt_analysis_set_GRCmasked.dict
       type: file
       url: file:/beegfs-storage/data/ref_genomes/GRCh38/GRCmasked/GCA_000001405.15_GRCh38_no_alt_analysis_set_GRCmasked.dict
+    artifacts:
+      checksum: f73380581583e9066ff18c53467ec886
+      path: neville_mx_amplicon/artifacts_20261021.tsv
+      type: file
+      url: file:/beegfs-storage/projects/wp4/nobackup/workspace/camille_test/ampliconthemato/neville_mx_amplicon/reference_files/artifacts_20261021.tsv
     bedfiles:
       compressed_checksum: 248512aca6cb9fb808d36551feedb87f
       path: neville_mx_amplicon

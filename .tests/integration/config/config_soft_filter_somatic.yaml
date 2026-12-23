@@ -50,8 +50,8 @@ filters:
 #    expression: "((INFO:Artifact:0 > 3 and INFO:ArtifactNrSD:0 < 5) or (INFO:Artifact:1 > 3 and INFO:ArtifactNrSD:1 < 5))"
 #    hard_filter_flag: "Artifact_gt_3"
 #    hard_filter: "True"
-#  background:
-#    description: "hard filter variants where AF is closer than 4 s.d. from the background noise"
-#    expression: "(INFO:PositionNrSD < 4)"
-#    hard_filter_flag: "Background_lt_4"
-#    hard_filter: "True"
+  background:
+    description: "soft filter variants where AF is closer than 8 s.d. from the background noise"
+    expression: "(INFO:PositionNrSD < 8)"
+    soft_filter_flag: "Background_lt_8"
+    soft_filter: "True"

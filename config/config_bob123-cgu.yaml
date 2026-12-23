@@ -38,6 +38,10 @@ reference:
     "{{REFERENCE_DATA}}/neville_mx_amplicon/GCA_000001405.15_GRCh38_no_alt_analysis_set_GRCmasked.dict"
   design_bed:
     "{{REFERENCE_DATA}}/neville_mx_amplicon/bedfiles/amplicons.bed"
+  artifacts:
+    "{{REFERENCE_DATA}}/neville_mx_amplicon/artifacts_20261021.tsv"
+  background:
+    "reference_files/TP53_exons_noise_stats.csv"
 
 # All runs
 runfolder: "{{runfolder}}"
