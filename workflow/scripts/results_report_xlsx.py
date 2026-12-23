@@ -211,7 +211,7 @@ for p, csv_pool in enumerate(snakemake.input.pool_counts):
     poolcounts_table[-1]["data"] = [[counts_row[0].replace(f"{sample}_{sample_type}_", "").replace("_only", ""),
                                      *counts_row[1:]] for counts_row in poolcounts.itertuples()]
     poolcounts_table[-1]["data"].append(["", ""])  # leave blank line
-    poolcounts_table[-1]["data"].append(["% of Seq. Run", round(100 * poolcounts.loc["total"].iloc[0] / tot_reads, 1)])
+    poolcounts_table[-1]["data"].append(["% of Seq. Run", round(100 * poolcounts.loc["total"].iloc[0] / tot_reads, 1) if tot_reads else 0])
 
 
 logging.debug(f"Overview sheets qc-table values extracted")

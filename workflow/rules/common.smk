@@ -72,13 +72,12 @@ add_version_files_to_multiqc(config, version_files)
 
 
 onstart:
+    if not use_container(workflow):
+        sys.exit("neville_mx_amplicon must be run with containers: add --use-singularity or use a profile from profiles/.")
     export_pipeline_version_as_file(pipeline_version, date_string=pipeline_name, directory="results/versions/software")
-    # Make sure that the user have the requested containers to be used
-    if use_container(workflow):
-        # From the config retrieve all dockers used and parse labels for software versions. Add
-        # this information to config dict.
-        update_config, software_info = add_software_version_to_config(config, workflow, False)
-        export_software_version_as_file(software_info, date_string=pipeline_name, directory="results/versions/software")
+    # From the config retrieve all containers used and parse labels for software versions
+    update_config, software_info = add_software_version_to_config(config, workflow, False)
+    export_software_version_as_file(software_info, date_string=pipeline_name, directory="results/versions/software")
     date_string = datetime.now().strftime("%Y%m%d")
     export_config_as_file(update_config, date_string=date_string, directory="results/versions")
 

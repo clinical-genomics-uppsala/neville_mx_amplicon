@@ -47,13 +47,13 @@ def extract_vcf_values(record, csq_index):
         return_dict["dp"] = record.samples.values()[0]["DP"]
 
     else:  # Sniffles2
+        covs = [int(c) for c in record.info.get("COVERAGE", ()) if c is not None]
+        dp = sum(covs) / len(covs) if covs else 0
         try:
             return_dict["af"] = float(record.info["VAF"])
-            return_dict["af"] = int(record.info["SUPPORT"]) / sum([int(cov) for cov in record.info["COVERAGE"]])
         except KeyError:
-            return_dict["af"] = 999.0
-
-        return_dict["dp"] = sum([int(cov) for cov in record.info["COVERAGE"]]) / len(record.info["COVERAGE"])
+            return_dict["af"] = int(record.info["SUPPORT"]) / dp if dp else 999.0
+        return_dict["dp"] = dp
 
     try:
         return_dict["svlen"] = int(record.info["SVLEN"])

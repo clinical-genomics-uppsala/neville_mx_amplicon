@@ -30,7 +30,8 @@ def get_format_field(format_str, data_str, key):
 
 for file_name in vcf_files:
     print(f"\ncall_stats_dict -- Processing {file_name}\n")
-    with open(file_name, "r") as infile:
+    opener = gzip.open if file_name.endswith(".gz") else open
+    with opener(file_name, "rt") as infile:
         for line in infile:
             if line.startswith("#"):
                 continue
