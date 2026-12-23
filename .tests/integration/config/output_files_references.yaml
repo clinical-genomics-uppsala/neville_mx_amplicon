@@ -22,9 +22,9 @@ files:
     input: "references/create_artifact_file/artifact_panel.tsv"
     output: "artifact_panel.tsv"
 
-  - name: "snv_indels_var_calls_ensembled_annotated_soft_filtered"
+  - name: "snv_indels_var_calls_ensembled_annotated"
     output: "{experiment}_{sample}_{type}.ont_reads.snv-indels.vcf.gz"
-    input: "snv_indels/bcbio_variation_recall_ensemble/{experiment}_{sample}_{type}.ensembled.vep_annotated.rename_vaf.filter.somatic_soft.vcf.gz"
+    input: "snv_indels/bcbio_variation_recall_ensemble/{experiment}_{sample}_{type}.ensembled.vep_annotated.rename_vaf.vcf.gz"
 
   - name: "snv gVCF from clairs-to"
     input: "references/clairs_to/{experiment}_{sample}_{type}/{experiment}_{sample}_{type}_snv.g.vcf.gz"
