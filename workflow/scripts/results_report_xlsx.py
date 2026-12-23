@@ -306,9 +306,11 @@ i += 4
 worksheet_overview.write(
     i + 1,
     0,
-    "with the pipeline pipeline_pool_amplicon.",
+    f"with the pipeline neville_mx_amplicon version {snakemake.params.pipeline_version}.",
 )
-worksheet_overview.write_url(i + 3, 0, "https://github.com/camcl/pipeline_pool_amplicon", string="Pipeline repository")
+worksheet_overview.write_url(
+    i + 3, 0, "https://github.com/clinical-genomics-uppsala/neville_mx_amplicon", string="Pipeline repository"
+)
 
 worksheet_overview.write(i + 6, 0, "Specific program versions can be found in MultiQC report")
 i += 8

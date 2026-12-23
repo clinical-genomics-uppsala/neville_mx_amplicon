@@ -33,6 +33,7 @@ rule results_report_xlsx:
         sample=lambda wildcards: wildcards.sample,
         sample_type=lambda wildcards: wildcards.type,
         sequenceid=config["runfolder"],
+        pipeline_version=f"{pipeline_version[pipeline_name]['version']} (commit {pipeline_version[pipeline_name]['commit_id'][:7]})",
         ref=config["reference"]["fasta"],
         amplicons=config["amplicons"],
         extra_regions=config["extra_regions"],
