@@ -4,7 +4,7 @@
 
 | Software | Version |
 |----------|---------|
-| [Python](https://www.python.org/) | 3.9 or later |
+| [Python](https://www.python.org/) | 3.9 (Snakemake 7 does not work with Python 3.12) |
 | [Snakemake](https://snakemake.readthedocs.io/en/stable/) | 7.x (`>=7.8.0,<8`) |
 | [hydra-genetics](https://hydra-genetics.readthedocs.io/en/latest/) | 3.0.0 |
 | [Singularity](https://sylabs.io/docs/) / Apptainer | 3.x |

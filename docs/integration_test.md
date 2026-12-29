@@ -34,9 +34,24 @@ Sample `D25-test007` comes from a commercial [myeloid gDNA reference standard](h
 
 ## Preparation
 
+The test needs Python 3.9, the version used in CI.
+Snakemake 7 cannot parse the hydra-genetics modules with Python 3.12
+(`ValueError: Unknown format code '\x20' for object of type 'int'`).
+If your system Python is newer, create the virtual environment from a Python 3.9 interpreter, for example with conda:
+
+```bash
+conda create -p ~/python39 python=3.9
+~/python39/bin/python -m venv .venv   # remove an existing .venv built with a newer Python first
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Then prepare the test folder:
+
 ```bash
 # from the repository root, with the virtual environment set up
 cp .tests/integration/config/*.tsv .tests/integration/     # if samples.tsv/units.tsv are missing
+mkdir -p .tests/integration/test_data/Mtest/ABC123/pod5/   # empty, git does not keep empty folders
 mkdir -p .tests/integration/basecalling/dorado_duplex/
 cp .tests/integration/test_data/preprocessed/Mtest_D25-test007_T_reads.ont_adapt_trim.bam \
    .tests/integration/basecalling/dorado_duplex/
