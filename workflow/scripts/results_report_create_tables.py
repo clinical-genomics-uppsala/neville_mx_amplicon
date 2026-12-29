@@ -79,12 +79,13 @@ def extract_vcf_values(record, csq_index):
     except KeyError:
         pass
 
-    try:
-        return_dict["background_median"] = record.info["PanelMedian"]
-        return_dict["background_nr_sd"] = record.info["PositionNrSD"]
-    except KeyError:
-        return_dict["background_median"] = ""
-        return_dict["background_nr_sd"] = ""
+    # NoiseMedian and PositionNrSD are "." (None) outside the background noise table, absent in SV VCFs
+    for key, info_field in (("background_median", "NoiseMedian"), ("background_nr_sd", "PositionNrSD")):
+        try:
+            value = record.info[info_field]
+        except KeyError:
+            value = None
+        return_dict[key] = "" if value is None else float(f"{value:.6g}")  # VCF floats are single precision
 
     print("Variant, return_dict:", variant, return_dict)
 
@@ -214,8 +215,8 @@ class VariantTable(object):
             {"header": "Max Pop"},
             {"header": "Artifact Medians (ClairS-TO; deepsomatic; Vardict)"},
             {"header": "Artifact calls (ClairS-TO; deepsomatic; Vardict)"},
-            # {"header": "Number of SD from background median"},
-            # {"header": "Background Median"},
+            {"header": "Number of SD from background median"},
+            {"header": "Background Median"},
             {"header": "Callers"},
         ]
         for record in vcf_file.fetch():
@@ -244,8 +245,8 @@ class VariantTable(object):
                     record_values["max_pops"],
                     record_values.get("artifact_median", ""),  # absent for hotspot variants
                     record_values.get("artifact_callers", ""),
-                    # record_values["background_nr_sd"],
-                    # record_values["background_median"],
+                    record_values["background_nr_sd"],
+                    record_values["background_median"],
                     record_values["callers"],
                 ]
                 self.table_snv_indels["data"].append(outline)
