@@ -74,7 +74,6 @@ for file_name in vcf_files:
 
 # Sort the variants per genomic position
 call_stats_dict_sorted = OrderedDict(sorted(call_stats_dict.items()))
-call_stats_summary = []
 print('\n')
 print(call_stats_dict_sorted)
 print('\n')
@@ -107,6 +106,5 @@ with open(artifact_panel_path, "w") as artifact_panel:
         if sum([int(n) for n in counts_cols]) == 0:
             print(f"\nNull counts for {row}")
             print(f"Data: {call_stats_dict[key]}\n")
-            del row
-        call_stats_summary.append(row)
+            continue
         artifact_panel.write("\t".join(row) + "\n")
