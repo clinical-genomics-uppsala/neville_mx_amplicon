@@ -2,8 +2,9 @@
 
 from results_report_create_tables import *
 from datetime import date
-from operator import itemgetter
-import subprocess
+import gzip
+import sys
+import xlsxwriter
 import yaml
 import logging
 import pandas as pd
@@ -26,7 +27,6 @@ def convert_columns_to_letter(nr_columns):
         letter = chr(i + 64) + chr(nr_columns - (i * 26) + 64)
     else:
         logging.error(f"Nr columns has to be less than 703, does not support three letter column-index for tables {nr_columns=}")
-        # pyrefly: ignore[unknown-name]
         sys.exit()
     return letter
 
@@ -36,7 +36,6 @@ vcf_snv_indels = snakemake.input.vcf_snv_indels
 # pyrefly: ignore[unknown-name]
 vcf_cnv_svs = snakemake.input.vcf_cnv_svs
 sequenceid = snakemake.params.sequenceid
-# poppy_version = snakemake.params.poppy_version
 
 sample = snakemake.params.sample
 sample_type = snakemake.params.sample_type
@@ -47,51 +46,12 @@ bedfiles = {
     "vardict": snakemake.input.vardict_bed,
 }
 
-non_coding_regions = {
-    "TERC": ["chr3", 169764300, 169766000, "entire gene + promotor"],
-    "GATA2": ["chr3", 128481912, 128483849, "Intron4 (b/w exon4-5) in NM_001145662"],
-    "ANKRD26": ["chr10", 27100074, 27100510, "Promotor and exon1"],
-    "TP53": ["chr17", 7687366, 7687500, "Exon1 non-coding"],
-    "NOTCH1": ["chr9", 136494400, 136496072, "3UTR"],
-}
-
-intron_coordinates = {}
-for gene in non_coding_regions:
-    chrom = non_coding_regions[gene][0]
-    if chrom in intron_coordinates:  # If chrom in dict already
-        intron_coordinates[chrom].append(non_coding_regions[gene][1:])
-    else:
-        intron_coordinates[chrom] = [non_coding_regions[gene][1:]]
-
-
-synonymous_positions = {
-    "NM_032638.5(GATA2):c.1416G>A": ["chr3", 128481046, "C", "T"],
-    "NM_032638.5(GATA2):c.1023C>T": ["chr3", 128481939, "G", "A"],
-    "NM_032638.5(GATA2):c.981G>A": ["chr3", 128483896, "C", "T"],
-    "NM_032638.5(GATA2):c.649C>T": ["chr3", 128485949, "G", "A"],
-    "NM_032638.5(GATA2):c.351C>G": ["chr3", 128486247, "G", "C"],
-    "NM_000546.6(TP53):c.375G>A": ["chr17", 7675994, "C", "T"],
-    "NM_000546.6(TP53):c.375G>T": ["chr17", 7675994, "C", "A"],
-    "NM_000546.6(TP53):c.375G>C": ["chr17", 7675994, "C", "G"],
-    "NM_000546.6(TP53):c.672G>A": ["chr17", 7674859, "C", "T"],
-    "NM_000546.6(TP53):c.993G>A": ["chr17", 7673535, "C", "T"],
-}
-
-
-# wanted_transcripts = []
-# with open(snakemake.input.wanted_transcripts) as wanted_file:
-#     for line in wanted_file:
-#         wanted_transcripts.append(line.split()[1].split(".")[0])
-
-# thresholds = [int(x) for x in snakemake.params.thresholds.split(",")]
-
 for x in VariantFile(vcf_snv_indels).header.records:
     if x.key == "VEP":
         vep_line = x.value
 
 # Add filters from yaml-files
 filters_snv = []
-filters_svs = []
 
 for filter_file in [snakemake.params.filter_somatic_hard, snakemake.params.filter_somatic_soft]:
     with open(filter_file, "r") as file:
@@ -119,26 +79,6 @@ structv_table = var_table.get_table_cnv_sv()
 # The sort is stable, so rows on the same chromosome keep the VCF's position order.
 for table in (snv_table, structv_table):
     table["data"].sort(key=lambda row: (len(row[4]), row[4]))
-# known_table, known_percent = create_known_variants_table(vcf, vcf_cnv_svs, sequenceid)
-
-# for panel in panels.keys():
-#     logging.debug(f"Creating {panel} table")
-#     panels[panel]["table"] = create_snv_table(panels[panel]["vcf"], sequenceid)
-# logging.debug(f"{panels=}")
-
-
-logging.debug(f"Intron and synonymous tables")
-intron_table = []
-synonymous_table = []
-for record in snv_table["data"]:
-    if record[4] in intron_coordinates:
-        for pair in intron_coordinates[record[4]]:
-            if record[5] >= pair[0] and record[5] <= pair[1]:
-                intron_table.append(record)
-
-    for position_list in [coordinate for coordinate in synonymous_positions.values() if record[4] == coordinate[0]]:
-        if position_list[1] == record[5] and position_list[2] == record[6] and position_list[3] == record[7]:
-            synonymous_table.append(record)  # AF filter?
 
 logging.debug(f"Avg cov per amplicon (including overlapping regions) from mosdepth {snakemake.input.mosdepth_regions=}")
 regionscov_table = {"data": [], "headers": []}
@@ -151,23 +91,16 @@ regionscov_table["headers"] = [
     {"header": "Avg Coverage"},
 ]
 
-bed_table = []
-with (gzip.open(snakemake.input.mosdepth_regions, "rt") as regions_file):
+with gzip.open(snakemake.input.mosdepth_regions, "rt") as regions_file:
     for lline in regions_file:
         line = lline.strip().split("\t")
         gene = line[3].split("_")[0]
-        # if gene == "FLT3":
-        #     gene += "-" + line[3].split("_")[1]
-        # transcript = ""  # "_".join(line[3].split("_")[1:3])
-        # exon = ""  # str(line[3].split("_")[3])
         target = line[3].replace("_3kb", "").split("_")[1]
         if re.search(r"^[A-Z]+.*", target) is None:
             target = ""
         coverage_row = [line[0], line[1], line[2], gene, target, float(line[4])]
         if coverage_row not in regionscov_table["data"]:
             regionscov_table["data"].append(coverage_row)
-        if line[0:5] not in bed_table:
-            bed_table.append(line[0:5])
 
 logging.debug(f"Estimated reads counts per amplicon (avg coverage excluding overlapping regions)"
               f" from mosdepth {snakemake.input.mosdepth_regions=}")
@@ -233,7 +166,6 @@ exonscov_table["headers"] = [
     {"header": "Transcript"},
     {"header": "Avg Coverage"},
 ]
-bed_table = []
 with gzip.open(snakemake.input.mosdepth_exons, "rt") as exons_file:
     for lline in exons_file:
         line = lline.strip().split("\t")
@@ -243,8 +175,6 @@ with gzip.open(snakemake.input.mosdepth_exons, "rt") as exons_file:
         coverage_row = [line[0], line[1], line[2], gene, exon, transcript, float(line[4])]
         if coverage_row not in exonscov_table["data"]:
             exonscov_table["data"].append(coverage_row)
-        if line[0:5] not in bed_table:
-            bed_table.append(line[0:5])
 
 
 """ xlsx file with sheets """
@@ -263,7 +193,6 @@ format_heading = workbook.add_format({"bold": True, "font_size": 18})
 format_line = workbook.add_format({"top": 1})
 format_bold = workbook.add_format({"bold": True})
 format_orange = workbook.add_format({"bg_color": "#ffd280"})
-format_red = workbook.add_format({"font_color": "red"})
 format_table_heading = workbook.add_format({"bold": True, "text_wrap": True})
 float_format = workbook.add_format({"num_format": "# ##0.00"})
 
@@ -363,12 +292,10 @@ worksheet_snv.add_table(table_area, {"columns": snv_table["headers"],
                                      "autofilter": False
                                      })
 cond_formula = '=AND($A{0}<>"PASS", $A{0}<>"Hotspot")'.format(i + 1)
-# cond_formula = "=LEFT($A" + str(i + 1) + ', 4)<>"PASS"'
 worksheet_snv.conditional_format(table_area_data, {"type": "formula", "criteria": cond_formula, "format": format_orange})
 
 
 worksheet_snv.autofilter(table_area)
-# worksheet_snv.filter_column("A", "Filter != PASS")
 worksheet_snv.filter_column_list("A", default_filters)
 worksheet_snv.filter_column("I", "AF >= 0.03")
 for row_data in snv_table["data"]:
@@ -379,59 +306,55 @@ for row_data in snv_table["data"]:
     worksheet_snv.write_row(i, 0, row_data)
     i += 1
 
-if True:
-    """ SVs sheet """
-    logging.debug(f"sv sheet")
-    worksheet_sv.set_column(2, 2, 10)
-    worksheet_sv.set_column(5, 5, 10)
-    worksheet_sv.set_column(11, 13, 10)
-    worksheet_sv.write("A1", "Variants found", format_heading)
-    worksheet_sv.write("A3", "Sample: " + str(sample))
-    # pyrefly: ignore[unknown-name]
-    worksheet_sv.write("A4", "Reference used: " + str(snakemake.params.ref))
-    i = 8
+""" SVs sheet """
+logging.debug(f"sv sheet")
+worksheet_sv.set_column(2, 2, 10)
+worksheet_sv.set_column(5, 5, 10)
+worksheet_sv.set_column(11, 13, 10)
+worksheet_sv.write("A1", "Variants found", format_heading)
+worksheet_sv.write("A3", "Sample: " + str(sample))
+# pyrefly: ignore[unknown-name]
+worksheet_sv.write("A4", "Reference used: " + str(snakemake.params.ref))
+i = 8
 
-    worksheet_sv.write("A" + str(i + 1), "Filters: ", format_orange)
-    for j, filter_txt in enumerate(filters_svs):
-        j += i + 1
-        worksheet_sv.write("B" + str(j), filter_txt, format_orange)
-    i += 2 + len(filters_svs)
+worksheet_sv.write("A" + str(i + 1), "Filters: ", format_orange)
+i += 2
 
-    worksheet_sv.write_rich_string("A" + str(i), "Only variants with filter-flag ", format_bold, "PASS", " shown by default.")
-    worksheet_sv.write(
-        "A" + str(i + 1),
-        "To see all variants; put marker on header row, then click on 'Standard Filter' and remove any values. "
-        + "You can then use the drop-downs in the header row to filter to your liking.",
-    )
+worksheet_sv.write_rich_string("A" + str(i), "Only variants with filter-flag ", format_bold, "PASS", " shown by default.")
+worksheet_sv.write(
+    "A" + str(i + 1),
+    "To see all variants; put marker on header row, then click on 'Standard Filter' and remove any values. "
+    + "You can then use the drop-downs in the header row to filter to your liking.",
+)
 
-    i += 3
-    column_end = ":" + convert_columns_to_letter(len(structv_table["headers"]))
-    if len(structv_table["data"]) > 0:
-        structv_table_area = "A" + str(i) + column_end + str(len(structv_table["data"]) + i)
-        structv_table_area_data = "A" + str(i + 1) + column_end + str(len(structv_table["data"]) + i)
+i += 3
+column_end = ":" + convert_columns_to_letter(len(structv_table["headers"]))
+if len(structv_table["data"]) > 0:
+    structv_table_area = "A" + str(i) + column_end + str(len(structv_table["data"]) + i)
+    structv_table_area_data = "A" + str(i + 1) + column_end + str(len(structv_table["data"]) + i)
+else:
+    structv_table_area = "A" + str(i) + column_end + str(i + 1)
+    structv_table_area_data = "A" + str(i + 1) + column_end + str(i + 1)
+
+worksheet_sv.add_table(structv_table_area,
+                       {"columns": structv_table["headers"],
+                        "style": "Table Style Light 1",
+                        "autofilter": False
+                        })
+cond_formula = "=LEFT($A" + str(i + 1) + ', 4)<>"PASS"'
+worksheet_sv.conditional_format(
+    structv_table_area_data, {"type": "formula", "criteria": cond_formula, "format": format_orange}
+)
+
+worksheet_sv.autofilter(structv_table_area)
+worksheet_sv.filter_column("A", "Filter != PASS")
+for row_data in structv_table["data"]:
+    if row_data[0] == "PASS":
+        pass
     else:
-        structv_table_area = "A" + str(i) + column_end + str(i + 1)
-        structv_table_area_data = "A" + str(i + 1) + column_end + str(i + 1)
-
-    worksheet_sv.add_table(structv_table_area,
-                           {"columns": structv_table["headers"],
-                            "style": "Table Style Light 1",
-                            "autofilter": False
-                            })
-    cond_formula = "=LEFT($A" + str(i + 1) + ', 4)<>"PASS"'
-    worksheet_sv.conditional_format(
-        structv_table_area_data, {"type": "formula", "criteria": cond_formula, "format": format_orange}
-    )
-
-    worksheet_sv.autofilter(structv_table_area)
-    worksheet_sv.filter_column("A", "Filter != PASS")
-    for row_data in structv_table["data"]:
-        if row_data[0] == "PASS":
-            pass
-        else:
-            worksheet_sv.set_row(i, options={"hidden": True})
-        worksheet_sv.write_row(i, 0, row_data)
-        i += 1
+        worksheet_sv.set_row(i, options={"hidden": True})
+    worksheet_sv.write_row(i, 0, row_data)
+    i += 1
 
 
 """ Coverage sheet"""

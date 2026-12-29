@@ -1,7 +1,5 @@
 #!/bin/python3
 
-import xlsxwriter
-import gzip
 from pysam import VariantFile
 
 
@@ -18,7 +16,6 @@ def index_vep(variantfile):
 def extract_vcf_values(record, csq_index):
     return_dict = {}
     csq = record.info["CSQ"][0].split("|")
-    sample = record.samples.keys()[0]
     variant = record.samples.values()[0]
 
     try:
@@ -124,54 +121,6 @@ def extract_vcf_values(record, csq_index):
     return return_dict
 
 
-# def create_known_variants_table(vcf_input, pindel_input, sequenceid):
-#     known_number = 0
-#     vcf_file = VariantFile(vcf_input)
-#     pindel_file = VariantFile(pindel_input)
-#     sample = list(vcf_file.header.samples)[0]
-#     known = [
-#         ["IDH1", "R132C", "c.394C>T", "chr2", 208248389, "G", "A", "COSM28747", "COSV61615256", 0.0442],
-#         ["IDH2", "R172K", "c.515G>A", "chr15", 90088606, "C", "T", "COSM33733", "COSV57468734", 0.0262],
-#         ["NPM1", "W288Cfs*12", "c.860_863dup", "chr5", 171410539, "C", "CTCTG", "COSM17559", "COSV51542664", 0.0389],
-#         ["FLT3", "D835Y", "c.2503G>T", "chr13", 28018505, "T", "A", "COSM783", "COSV54042116", 0.094],
-#         ["TP53", "S241F", "c.722C>T", "chr17", 7674241, "G", "A", "COSM10812", "COSV52661688", 0.0582],
-#     ]
-#     known_table = {"data": [], "headers": []}
-#     known_table["headers"] = [
-#         {"header": "RunID"},
-#         {"header": "DNAnr"},
-#         {"header": "Gene"},
-#         {"header": "Variant AA"},
-#         {"header": "CDS mutation"},
-#         {"header": "Chr"},
-#         {"header": "Pos"},
-#         {"header": "Ref"},
-#         {"header": "Alt"},
-#         {"header": "Legacy ID"},
-#         {"header": "Genomic mutation ID"},
-#         {"header": "Expected AF"},
-#         {"header": "AF"},
-#         {"header": "DP"},
-#         {"header": "SV Length"},
-#     ]
-#     for known_line in known:
-#         if known_line[1] == "ITD300":
-#             for record in pindel_file.fetch(known_line[3], known_line[4] - 1, known_line[4]):
-#                 af = int(record.samples.keys()[0].get("AD")[1]) / sum(record.samples.keys()[0].get("AD"))
-#                 dp = sum(record.samples.keys()[0].get("AD"))
-#                 outline = [sequenceid, sample] + known_line + [float(af), int(dp), record.info["SVLEN"]]
-#                 known_table["data"].append(outline)
-#                 known_number += 1
-#         else:
-#             for record in vcf_file.fetch(known_line[3], known_line[4] - 1, known_line[4]):
-#                 if record.alts[0] == known_line[6] and record.ref == known_line[5]:
-#                     outline = [sequenceid, sample] + known_line + [float(record.info["AF"][0]), int(record.info["DP"])]
-#                     known_table["data"].append(outline)
-#                     known_number += 1
-#
-#     return known_table, known_number / len(known)
-
-
 class VariantTable(object):
     """
     Create Excel-compatible table of variants from VCF.
@@ -259,11 +208,9 @@ class VariantTable(object):
     def create_sv_table(self, sequenceid):
         if self.vcf_cnv_sv:
             cnv_sv_file = VariantFile(self.vcf_cnv_sv)
-            # sample = list(cnv_sv_file.header.samples)[0]
             csq_index = index_vep(cnv_sv_file)
         else:
             cnv_sv_file = None
-            sample = None
             csq_index = None
 
         self.table_cnv_sv["headers"] = [
@@ -287,8 +234,6 @@ class VariantTable(object):
             {"header": "dbSNP"},
             {"header": "Max Pop AF"},
             {"header": "Max Pop"},
-            # {"header": "Artifact Medians"},
-            # {"header": "Artifact calls (indel; TotNormals)"},
             {"header": "Callers"}
         ]
 
@@ -321,13 +266,9 @@ class VariantTable(object):
                     record_values["rs"],
                     record_values["max_pop_af"],
                     record_values["max_pops"],
-                    # record_values["artifact_median"],
-                    # record_values["artifact_callers"],
                     record_values["callers"],
                 ]
                 self.table_cnv_sv["data"].append(outline)
-        else:
-            pass
 
     def get_table_cnv_sv(self):
         return self.table_cnv_sv
