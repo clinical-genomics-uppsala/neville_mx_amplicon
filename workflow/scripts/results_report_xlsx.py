@@ -241,7 +241,7 @@ with gzip.open(snakemake.input.mosdepth_exons, "rt") as exons_file:
         transcript = ""  # "_".join(line[3].split("_")[1:3])
         exon = str(line[3].split("_")[1])
         coverage_row = [line[0], line[1], line[2], gene, exon, transcript, float(line[4])]
-        if coverage_row not in regionscov_table["data"]:
+        if coverage_row not in exonscov_table["data"]:
             exonscov_table["data"].append(coverage_row)
         if line[0:5] not in bed_table:
             bed_table.append(line[0:5])
