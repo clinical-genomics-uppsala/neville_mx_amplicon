@@ -52,11 +52,9 @@ for file_name in vcf_files:
             key = (chrom, pos, variant_type, ref, alt)
 
             callers_str = get_info_field(info, "CALLERS")
-            print(f"\nVariant processed: {(chrom, pos, variant_type)} -- Callers {callers_str}")
             if not callers_str:
                 continue
             callers = callers_str.split(",")
-            print(f"\nVariant processed: {(chrom, pos, variant_type)} -- Callers SPLIT {callers}")
 
             af_str = get_format_field(formats, data, "AF")
             if not af_str:
@@ -74,9 +72,6 @@ for file_name in vcf_files:
 
 # Sort the variants per genomic position
 call_stats_dict_sorted = OrderedDict(sorted(call_stats_dict.items()))
-print('\n')
-print(call_stats_dict_sorted)
-print('\n')
 
 with open(artifact_panel_path, "w") as artifact_panel:
     header = ["Chromosome", "pos", "variant_type", "ref", "alt"]
@@ -92,13 +87,11 @@ with open(artifact_panel_path, "w") as artifact_panel:
             median_af = 0
             sd_af = 1000
             if caller not in callers_data:
-                print(f"{caller} not in {callers_data}, extending row...\n")
                 row.extend([f"{obs_count}", f"{median_af}", f"{sd_af}"])
             else:
                 obs_count, af_list = callers_data[caller]
                 af_list.sort()
                 if len(af_list) >= 4:
-                    print(f"Enough occurences of the position ({len(af_list)} observations), computing statistics for it...")
                     median_af = statistics.median(af_list)
                     sd_af = statistics.stdev(af_list)
                 row.extend([f"{obs_count}", f"{median_af}", f"{sd_af}"])
