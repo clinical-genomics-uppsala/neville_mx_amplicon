@@ -16,7 +16,6 @@ def index_vep(variantfile):
 def extract_vcf_values(record, csq_index):
     return_dict = {}
     csq = record.info["CSQ"][0].split("|")
-    variant = record.samples.values()[0]
 
     try:
         return_dict["callers"] = ";".join(record.info["CALLERS"])
@@ -24,8 +23,6 @@ def extract_vcf_values(record, csq_index):
     except KeyError:
         return_dict["callers"] = "Sniffles2"
         caller = "Sniffles2"
-
-    print("\n-------------------CALLER:", caller)
 
     if caller == "vardict":
         try:
@@ -83,8 +80,6 @@ def extract_vcf_values(record, csq_index):
         except KeyError:
             value = None
         return_dict[key] = "" if value is None else float(f"{value:.6g}")  # VCF floats are single precision
-
-    print("Variant, return_dict:", variant, return_dict)
 
     return_dict["gene"] = csq[csq_index.index("SYMBOL")]
     return_dict["transcript"] = csq[csq_index.index("HGVSc")].split(":")[0]
