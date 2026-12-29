@@ -1,5 +1,6 @@
 networkx==2.7
 pycodestyle==2.8.0
+pysam
 pytest==6.2.5
 snakefmt==0.6.0
 psutil>=7.1.3
