@@ -207,11 +207,6 @@ def generate_copy_rules(output_spec):
         rule_name = "_copy_{}".format("_".join(re.split(r"\W{1,}", f["name"].strip().lower())))
         input_file = pathlib.Path(f["input"])
         output_file = output_directory / pathlib.Path(f["output"])
-        if pathlib.Path(f["output"]).suffix == '':  # no file extension, hence a directory
-            _ = f'@workflow.output(directory("{output_file}"))\n'
-        else:
-            _ = f'@workflow.output("{output_file}")\n'
-
         mem_mb = config.get("_copy", {}).get("mem_mb", config["default_resources"]["mem_mb"])
         mem_per_cpu = config.get("_copy", {}).get("mem_per_cpu", config["default_resources"]["mem_per_cpu"])
         partition = config.get("_copy", {}).get("partition", config["default_resources"]["partition"])
@@ -251,8 +246,6 @@ def generate_copy_rules(output_spec):
         exec(compiled_code, workflow.globals)
     except Exception as e:
         print(f"Failed to compile copy_result_files: {type(e).__name__}: {e}", file=sys.stderr)
-        with open("scratch/failed_compile_code.py", "w") as outf:
-            outf.write(joined_code)
         for idx, line in enumerate(joined_code.splitlines(), 1):
             print(f"{idx}: {repr(line)}", file=sys.stderr)
         raise
