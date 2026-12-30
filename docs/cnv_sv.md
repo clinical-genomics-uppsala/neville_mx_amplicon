@@ -36,4 +36,4 @@ where `SUPPORT` is the number of reads supporting the SV and `COVERAGE` depends 
 
 ## Other callers
 
-[ScanITD](https://github.com/ylab-hi/ScanITD) (`cnv_sv_scanitd`) and SAVANA are kept in the code but disabled.
+SAVANA is kept in the code but disabled.

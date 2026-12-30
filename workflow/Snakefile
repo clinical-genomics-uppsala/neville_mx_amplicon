@@ -235,29 +235,6 @@ logger.info(
 )
 
 
-'''
-use rule scanitd from cnv_sv as cnv_sv_scanitd with:
-    input:
-        bam="alignment/dorado_align/{experiment}_{sample}_{type}_reads.ont_adapt_trim.filtered.aligned.sorted.soft-clipped.nm.bam",
-        bai="alignment/dorado_align/{experiment}_{sample}_{type}_reads.ont_adapt_trim.filtered.aligned.sorted.soft-clipped.nm.bam.bai",
-        ref=config.get("reference", {}).get("fasta", ""),
-    output:
-        vcf=temp(
-            "cnv_sv/scanitd/{experiment}_{sample}_{type}_reads.ont_adapt_trim.filtered.aligned.sorted.soft-clipped.scanitd.vcf"
-        ),
-    params:
-        region_bed=config.get("scanitd", {}).get("bed_file", ""),
-        extra=config.get("scanitd", {}).get("extra", ""),
-    log:
-        "cnv_sv/scanitd/{experiment}_{sample}_{type}.vcf.log",
-    benchmark:
-        repeat(
-            "cnv_sv/scanitd/{experiment}_{sample}_{type}.output.benchmark.tsv",
-            config.get("scanitd", {}).get("benchmark_repeats", 1),
-        )
-'''
-
-
 use rule sniffles2_call from cnv_sv as cnv_sv_sniffles2_call with:
     input:
         bam="alignment/dorado_align/{experiment}_{sample}_{type}_reads.ont_adapt_trim.filtered.aligned.sorted.soft-clipped.bam",
