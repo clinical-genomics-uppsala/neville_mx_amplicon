@@ -250,9 +250,11 @@ gatk_mutect2:
 
 picard_collect_hs_metrics:
   container: "{{APPTAINER_CACHE}}/hydragenetics__picard_2.25.4.sif"
+  extra: "COVERAGE_CAP=25000 TMP_DIR=/scratch/$SLURM_JOB_ID"
 
 picard_collect_alignment_summary_metrics:
   container: "{{APPTAINER_CACHE}}/hydragenetics__picard_2.25.4.sif"
+  extra: "TMP_DIR=/scratch/$SLURM_JOB_ID"
 
 sniffles2_call:
   container: "{{APPTAINER_CACHE}}/hydragenetics__sniffles2_2.6.1.sif"
