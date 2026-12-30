@@ -71,7 +71,6 @@ pools:
   2: ["IDH1_1", "TP53_3kb_B1_only", "TP53_G4_only", "TP53_D2+J3", "NPM1_5"]
   3: ["IDH2_1", "TP53_C10_only", "TP53_E1_only", "TP53_H4_only", "FLT3_ITD_3kb_1"]
 
-
 # Containers
 
 default_container: "{{APPTAINER_CACHE}}/hydragenetics__common_3.0.0.sif"
@@ -258,9 +257,6 @@ gatk_mutect2:
   container: "{{APPTAINER_CACHE}}/hydragenetics__gatk4:4.6.2.0"
 
 picard_collect_hs_metrics:
-  container: "{{APPTAINER_CACHE}}/hydragenetics__picard_2.25.4.sif"
-
-picard_bed_to_interval_list:
   container: "{{APPTAINER_CACHE}}/hydragenetics__picard_2.25.4.sif"
 
 picard_collect_alignment_summary_metrics:

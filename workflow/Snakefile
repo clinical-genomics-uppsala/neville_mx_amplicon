@@ -77,7 +77,7 @@ use rule gatk_mutect2 from snv_indels as snv_indels_gatk_mutect2 with:
         map="alignment/dorado_align/{experiment}_{sample}_{type}_reads.ont_adapt_trim.filtered.aligned.sorted.soft-clipped.bam",
         bai="alignment/dorado_align/{experiment}_{sample}_{type}_reads.ont_adapt_trim.filtered.aligned.sorted.soft-clipped.bam.bai",
         fasta=config.get("reference", {}).get("fasta", ""),
-        bed=config.get("deepsomatic", {}).get("bed_file", os.path.join(config.get("bed_files"), "amplicons.bed")),
+        bed=config.get("snv_indels_svs_deepsomatic", {}).get("bed_file", os.path.join(config.get("bed_files"), "amplicons.bed")),
     output:
         bam=temp("snv_indels/gatk_mutect2/{experiment}_{sample}_{type}.unfiltered.bam"),
         bai=temp("snv_indels/gatk_mutect2/{experiment}_{sample}_{type}.unfiltered.bai"),

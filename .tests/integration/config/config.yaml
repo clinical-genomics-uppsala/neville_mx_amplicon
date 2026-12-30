@@ -57,7 +57,6 @@ pools:
     2: ["IDH1_1", "TP53_3kb_B1_only", "TP53_G4_only", "TP53_D2+J3", "NPM1_5"]
     3: ["IDH2_1", "TP53_C10_only", "TP53_E1_only", "TP53_H4_only", "FLT3_ITD_3kb_1"]
 
-
 # Containers
 
 default_container: "docker://hydragenetics/common:3.0.0"
@@ -182,41 +181,12 @@ bcbio_variation_recall_ensemble:
     - vardict
   support: 1
 
-bcftools_view:
-  filter:
-    deepsomatic:
-      extra: "-i 'QUAL>0'"
-    clairs_to:
-      extra: "-e 'FILTER==\"LowQual\" & QUAL==0'"
-    vardict:
-      extra: "-i 'QUAL>120'"
-    sniffles2:
-      extra: "-R test_data/bedfiles/amplicons.bed"
-
-clairs_to:
-  container: "docker://hkubal/clairs-to:latest"
-  platform: "ont_r10_dorado_sup_5khz"
-  snv_min_af: 0.005
-  indel_min_af: 0.005
-  bed_file: "test_data/bedfiles/amplicons-clairs-to.bed"
-
-deepsomatic:
-  container: "docker://google/deepsomatic:1.8.0"
-  extra: '--make_examples_extra_args="vsc_min_fraction_snps=0.01,vsc_min_fraction_indels=0.01,small_model_snp_gq_threshold=20,small_model_indel_gq_threshold=20"'
-  # filter: '--use_default_pon_filtering=true --qual_filter=0.1'
-  bed_file: "test_data/bedfiles/amplicons-exons-deepsomatic.bed"
-
 dorado:
     container: "docker://ontresearch/dorado:latest"
 
 filter_vcf:
   somatic_soft: "config/config_soft_filter_somatic.yaml"
   somatic_hard: "config/config_hard_filter_somatic.yaml"
-
-filtlong:
-    container: "docker://hydragenetics/filtlong:0.2.1"  # "docker://quay.io/biocontainers/filtlong:0.2.1--hdcf5f25_4"
-    min_length: 2000
-    max_length: 4000
 
 mosdepth:
     container: "docker://hydragenetics/mosdepth:0.3.6"
@@ -270,20 +240,11 @@ nanocaller:
 picard_collect_hs_metrics:
     container: "docker://hydragenetics/picard:2.25.4"
 
-picard_bed_to_interval_list:
-    container: "docker://hydragenetics/picard:2.25.4"
-
 picard_collect_alignment_summary_metrics:
     container: "docker://hydragenetics/picard:2.25.4"
 
-pycoqc:
-  container: "docker://nanozoo/pycoqc:2.5.0.23--320ecc7"
-
 samtools:
     container: "docker://hydragenetics/samtools:1.21"
-
-sequali:
-    container: "docker://hydragenetics/sequali:0.12.0"
 
 sniffles2_call:
   container: "docker://hydragenetics/sniffles2:2.6.1"

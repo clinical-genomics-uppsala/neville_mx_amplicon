@@ -152,7 +152,7 @@ rule snv_indels_svs_savana:
     benchmark:
         repeat(
             "cnv_sv/savana/{experiment}_{sample}_{type}_savana.benchmark.tsv",
-            config.get("savana", {}).get("benchmark_repeats", 1),
+            config.get("snv_indels_svs_savana", {}).get("benchmark_repeats", 1),
         )
     resources:
         partition=config.get("snv_indels_svs_savana", {}).get("partition", config["default_resources"]["partition"]),
@@ -162,7 +162,7 @@ rule snv_indels_svs_savana:
         mem_per_cpu=config.get("snv_indels_svs_savana", {}).get("mem_per_cpu", config["default_resources"]["mem_per_cpu"]),
     threads: config.get("snv_indels_svs_savana", {}).get("threads", config["default_resources"]["threads"])
     container:
-        config.get("savana", {}).get("container", config["default_container"])
+        config.get("snv_indels_svs_savana", {}).get("container", config["default_container"])
     message:
         """
         {rule}: Long-read somatic small variant and SV calling in tumor samples only with SAVANA.

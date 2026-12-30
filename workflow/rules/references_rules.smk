@@ -36,7 +36,7 @@ rule reference_rules_snv_indels_clairs_to_gvcf:
             config.get("reference_rules_snv_indels_clairs_to_gvcf", {}).get("benchmark_repeats", 1),
         )
     container:
-        config.get("clairs_to", {}).get("container", config["default_container"])
+        config.get("snv_indels_svs_clairs_to", {}).get("container", config["default_container"])
     message:
         """
         {rule}: Long-read somatic small variant calling in only tumor samples with ClairS-TO.
