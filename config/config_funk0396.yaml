@@ -159,14 +159,6 @@ qc_ont_mosdepth_overlap_timestep:
 qc_ont_picard_bed_to_interval_list:
   container: "{{APPTAINER_CACHE}}/hydragenetics__picard_2.25.4.sif"
 
-picard_collect_alignment_summary_metrics:
-  container: "{{APPTAINER_CACHE}}/hydragenetics__picard_2.25.4.sif"
-  extra: "--tmp_dir=/scratch/$SLURM_JOB_ID"
-
-picard_collect_hs_metrics:
-  container: "{{APPTAINER_CACHE}}/hydragenetics__picard_2.25.4.sif"
-  extra: "--tmp_dir=/scratch/$SLURM_JOB_ID"
-
 qc_ont_plot_yield_timestep:
   container: "{{APPTAINER_CACHE}}/hydragenetics__common-plots_3.1.1.sif"
 
