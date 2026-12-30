@@ -37,13 +37,6 @@ dorado_basecaller:
   mem_per_cpu: 16384
   slurm_extra: "-w computeGPU"
 
-dorado_alignment:
-  partition: "core"
-  time: "12:45:00"
-  threads: 20
-  mem_mb: 122880
-  mem_per_cpu: 6144
-
 filtlong:
   partition: "core"
   time: "00:25:00"

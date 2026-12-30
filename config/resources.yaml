@@ -181,13 +181,6 @@ demux_dorado:
   mem_mb: 122880
   mem_per_cpu: 6144
 
-dorado_alignment:
-  partition: "core"
-  time: "12:45:00"
-  threads: 20
-  mem_mb: 122880
-  mem_per_cpu: 6144
-
 vardict:
   partition: "core"
   time: "12:00:00"
